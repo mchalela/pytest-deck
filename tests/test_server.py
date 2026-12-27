@@ -114,6 +114,31 @@ def test_collect_returns_tree_shape(suite):
     run_async(body())
 
 
+def test_collect_keeps_brackets_in_file_path(tmp_path):
+    sub = tmp_path / "[slug]"
+    sub.mkdir()
+    (sub / "test_route.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.parametrize('route', ['page::edit'])\n"
+        "def test_route(route): pass\n"
+    )
+    (tmp_path / "pytest.ini").write_text("[pytest]\n")
+
+    async def body():
+        async with asgi_client(create_app(tmp_path)) as client:
+            response = await client.get("/api/collect")
+            assert response.status_code == 200
+            (file_node,) = response.json()["tree"]
+            assert file_node["name"] == "[slug]/test_route.py"
+            (test_node,) = file_node["children"]
+            assert test_node["name"] == "test_route"
+            (variant,) = test_node["children"]
+            assert variant["name"] == "[page::edit]"
+            assert variant["nodeid"] == "[slug]/test_route.py::test_route[page::edit]"
+
+    run_async(body())
+
+
 def test_collect_with_targets_narrows(suite):
     async def body():
         app = create_app(suite)

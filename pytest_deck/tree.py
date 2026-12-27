@@ -13,8 +13,12 @@ def split_nodeid(nodeid):
     ``["pkg/test_x.py", "TestC", "test_m", "[1-2]"]``. The parametrize suffix
     becomes its own segment so variants fold under their base test.
     """
-    head, _, params = nodeid.partition("[")
-    segments = head.split("::")
+    # Brackets in the path are literal, not the start of a parameter ID.
+    path, sep, names = nodeid.partition("::")
+    if not sep:
+        return [path]
+    head, _, params = names.partition("[")
+    segments = [path, *head.split("::")]
     if params:
         segments.append("[" + params)  # keep the bracket for display
     return segments
